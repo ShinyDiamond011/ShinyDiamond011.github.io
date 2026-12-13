@@ -29,7 +29,7 @@ function detectCardBrand(number) {
 
 // Format card number with spaces every 4 digits
 function formatCardNumber(value) {
-    return value.replace(/\D/g, '').replace(/(.{4})/g, '₱1 ').trim().substring(0, 19);
+    return value.replace(/\D/g, '').replace(/(.{4})/g, '$1 ').trim().substring(0, 19);
 }
 
 // Format expiry MM/YY
@@ -112,7 +112,7 @@ async function saveDonationRecord(record) {
             body: JSON.stringify(record),
             mode: 'no-cors' // required for Apps Script
         });
-        console.log('%c[Donation] ✓ Record sent to Google Sheets', 'color: #446B9E; font-weight: bold;', record);
+        console.log('%c[Donation] ✓ Record sent to Google Sheets', 'color: #3ee6a0; font-weight: bold;', record);
         return true;
     } catch (err) {
         console.error('[Donation] Google Sheets POST failed:', err);
@@ -144,7 +144,7 @@ function setDonationState(state, refNumber = '') {
     errorEl   && (errorEl.style.display   = 'none');
     btn.disabled = false;
     if (spinner)  spinner.style.display  = 'none';
-    if (btnText)  btnText.textContent    = 'Support Now';
+    if (btnText)  btnText.textContent    = 'Support now';
 
     if (state === 'loading') {
         btn.disabled = true;
@@ -294,7 +294,8 @@ async function handleDonationSubmit(e) {
         document.querySelectorAll('.don-preset').forEach(b => b.classList.remove('active'));
         document.querySelector('.don-preset[data-amount="100"]')?.classList.add('active');
 
-        console.log('%c[Donation] ✓ Simulated transaction recorded:', 'color: #446B9E; font-weight: bold;', record);
+        if (window.SiteBuild) window.SiteBuild.log('footer', 'ok', `POST /sponsor → 200 · ref ${refNumber} (simulated)`);
+        console.log('%c[Donation] ✓ Simulated transaction recorded:', 'color: #3ee6a0; font-weight: bold;', record);
         console.log('[Donation] All records in localStorage:', JSON.parse(localStorage.getItem('dgt_donations') || '[]'));
     } else {
         setDonationState('error');
@@ -302,343 +303,12 @@ async function handleDonationSubmit(e) {
 }
 
 
-/* ============================================================
-   INJECT DONATION STYLES
-   ============================================================ */
-function injectDonationStyles() {
-    const style = document.createElement('style');
-    style.id = 'donation-styles';
-    style.textContent = `
-
-/* ── Donation widget wrapper ── */
-        .donation-widget {
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
-            padding: 2.5rem 0 0;
-            max-width: 1400px;
-            margin: 1rem auto 0;
-        }
-
-        .donation-inner {
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 20px;
-            padding: 2rem 2.5rem;
-            display: grid;
-            grid-template-columns: 220px 1fr;
-            gap: 2.5rem;
-            align-items: start;
-        }
-
-        /* ── Left: label column ── */
-        .donation-label {
-            display: flex;
-            flex-direction: column;
-            gap: 0.6rem;
-        }
-
-        .donation-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            background: rgba(191, 209, 229, 0.1);
-            border: 1px solid rgba(191, 209, 229, 0.2);
-            border-radius: 20px;
-            padding: 0.35rem 0.9rem;
-            font-size: 0.72rem;
-            font-weight: 700;
-            color: var(--lighter-blue);
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            width: fit-content;
-        }
-
-        .donation-label h4 {
-            font-size: 1.1rem;
-            font-weight: 700;
-            color: var(--white);
-            line-height: 1.3;
-            margin: 0;
-        }
-
-        .donation-label p {
-            font-size: 0.8rem;
-            color: rgba(255, 255, 255, 0.45);
-            line-height: 1.6;
-            margin: 0;
-        }
-
-        .don-secure-note {
-            display: flex;
-            align-items: center;
-            gap: 0.4rem;
-            font-size: 0.72rem;
-            color: rgba(255, 255, 255, 0.3);
-            margin-top: 0.25rem;
-        }
-
-        .don-secure-note svg {
-            width: 12px;
-            height: 12px;
-            flex-shrink: 0;
-        }
-
-        /* ── Right: form area ── */
-        .donation-form-area {
-            display: flex;
-            flex-direction: column;
-            gap: 0.75rem;
-        }
-
-        /* ── Amount row ── */
-        .don-amounts {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            flex-wrap: wrap;
-        }
-
-        .don-preset {
-            padding: 0.45rem 1.1rem;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            border-radius: 20px;
-            color: rgba(255, 255, 255, 0.7);
-            font-size: 0.85rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            white-space: nowrap;
-        }
-
-        .don-preset:hover {
-            background: rgba(191, 209, 229, 0.12);
-            border-color: rgba(191, 209, 229, 0.35);
-            color: var(--white);
-        }
-
-        .don-preset.active {
-            background: rgba(191, 209, 229, 0.18);
-            border-color: var(--lighter-blue);
-            color: var(--lighter-blue);
-        }
-
-        .don-divider {
-            color: rgba(255, 255, 255, 0.25);
-            font-size: 0.8rem;
-            padding: 0 0.1rem;
-        }
-
-        .don-custom-wrap {
-            position: relative;
-            width: 110px;
-        }
-
-        .don-currency {
-            position: absolute;
-            left: 0.75rem;
-            top: 50%;
-            transform: translateY(-50%);
-            color: rgba(255, 255, 255, 0.45);
-            font-size: 0.85rem;
-            font-weight: 600;
-            pointer-events: none;
-            z-index: 1;
-        }
-
-        /* ── Base input ── */
-        .don-input {
-            width: 100%;
-            padding: 0.65rem 0.9rem;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            border-radius: 8px;
-            color: var(--white);
-            font-size: 0.85rem;
-            font-family: inherit;
-            transition: all 0.2s ease;
-            outline: none;
-            box-sizing: border-box;
-        }
-
-        .don-input::placeholder {
-            color: rgba(255, 255, 255, 0.25);
-        }
-
-        .don-input:focus {
-            border-color: rgba(191, 209, 229, 0.5);
-            background: rgba(255, 255, 255, 0.09);
-            box-shadow: 0 0 0 2px rgba(191, 209, 229, 0.1);
-        }
-
-        .don-input.don-field-error {
-            border-color: rgba(255, 100, 100, 0.6);
-        }
-
-        #don-amount-custom {
-            padding-left: 1.8rem;
-        }
-
-        /* ── Card number row ── */
-        .don-card-brand-row {
-            display: flex;
-            align-items: center;
-            gap: 0.6rem;
-        }
-
-        .don-card-brand-row .don-input {
-            flex: 1;
-        }
-
-        #don-card-brand {
-            font-size: 0.75rem;
-            color: rgba(255, 255, 255, 0.45);
-            font-weight: 600;
-            min-width: 55px;
-            text-align: right;
-            white-space: nowrap;
-        }
-
-        /* ── Expiry + CVV row ── */
-        .don-card-row {
-            display: grid;
-            grid-template-columns: 120px 100px 1fr;
-            gap: 0.6rem;
-            align-items: start;
-        }
-
-        /* ── Cardholder name + submit row ── */
-        .don-bottom-row {
-            display: grid;
-            grid-template-columns: 1fr auto;
-            gap: 0.6rem;
-            align-items: start;
-        }
-
-        /* ── Inline errors ── */
-        .don-inline-error {
-            font-size: 0.7rem;
-            color: rgba(255, 140, 140, 0.9);
-            display: none;
-            margin-top: 0.2rem;
-        }
-
-        /* ── Submit button ── */
-        .don-submit-btn {
-            padding: 0.65rem 1.4rem;
-            background: var(--white);
-            color: var(--primary-blue);
-            border: none;
-            border-radius: 8px;
-            font-size: 0.875rem;
-            font-weight: 700;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.5rem;
-            white-space: nowrap;
-            transition: all 0.2s ease;
-            height: 38px;
-        }
-
-        .don-submit-btn:hover:not(:disabled) {
-            background: var(--light-blue);
-            transform: translateY(-1px);
-        }
-
-        .don-submit-btn:disabled {
-            opacity: 0.65;
-            cursor: not-allowed;
-        }
-
-        /* ── Spinner ── */
-        .don-spinner {
-            display: none;
-            width: 13px;
-            height: 13px;
-            border: 2px solid rgba(27, 40, 69, 0.2);
-            border-top-color: var(--primary-blue);
-            border-radius: 50%;
-            animation: don-spin 0.6s linear infinite;
-            flex-shrink: 0;
-        }
-
-        @keyframes don-spin { to { transform: rotate(360deg); } }
-
-        /* ── Success / Error ── */
-        .don-feedback {
-            display: none;
-            align-items: flex-start;
-            gap: 0.7rem;
-            padding: 0.85rem 1rem;
-            border-radius: 10px;
-            font-size: 0.82rem;
-            font-weight: 500;
-            line-height: 1.5;
-        }
-
-        .don-feedback svg {
-            width: 16px;
-            height: 16px;
-            flex-shrink: 0;
-            margin-top: 1px;
-        }
-
-        #don-success {
-            background: rgba(80, 200, 120, 0.1);
-            border: 1px solid rgba(80, 200, 120, 0.3);
-            color: #7de0a0;
-        }
-
-        #don-error {
-            background: rgba(255, 80, 80, 0.1);
-            border: 1px solid rgba(255, 80, 80, 0.3);
-            color: rgba(255, 160, 160, 0.9);
-        }
-
-        .don-ref {
-            font-weight: 700;
-            color: #a8edbe;
-        }
-
-        /* ── Responsive ── */
-        @media (max-width: 900px) {
-            .donation-inner {
-                grid-template-columns: 1fr;
-                gap: 1.5rem;
-            }
-            .don-card-row {
-                grid-template-columns: 1fr 1fr;
-            }
-        }
-
-        @media (max-width: 640px) {
-            .donation-inner {
-                padding: 1.5rem;
-            }
-            .don-bottom-row {
-                grid-template-columns: 1fr;
-            }
-            .don-submit-btn {
-                width: 100%;
-            }
-            .don-card-row {
-                grid-template-columns: 1fr 1fr;
-            }
-            .don-custom-wrap {
-                width: 90px;
-            }
-        }
-    `;
-    document.head.appendChild(style);
-}
 
 
 /* ============================================================
    MAIN INIT
    ============================================================ */
 function initDonation() {
-    injectDonationStyles();
     initAmountSelector();
     initCardFormatting();
 
@@ -647,7 +317,7 @@ function initDonation() {
         form.addEventListener('submit', handleDonationSubmit);
     }
 
-    console.log('%c[Donation] ✓ Payment simulation initialized', 'color: #446B9E; font-weight: bold;');
+    console.log('%c[Donation] ✓ Payment simulation initialized', 'color: #3ee6a0; font-weight: bold;');
 }
 
 if (document.readyState === 'loading') {

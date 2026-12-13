@@ -23,7 +23,7 @@ function initEmailJS() {
         return;
     }
     emailjs.init(EMAILJS_CONFIG.publicKey);
-    console.log('%c[EmailJS] ✓ Initialized', 'color: #446B9E; font-weight: bold;');
+    console.log('%c[EmailJS] ✓ Initialized', 'color: #3ee6a0; font-weight: bold;');
 }
 
 
@@ -91,12 +91,12 @@ function setFormState(state) {
     errorMsg   && (errorMsg.style.display   = 'none');
     btn.disabled = false;
     if (btnSpinner) btnSpinner.style.display = 'none';
-    if (btnText)    btnText.textContent = 'Send Message';
+    if (btnText)    btnText.textContent = 'Send request';
 
     if (state === 'loading') {
         btn.disabled = true;
         if (btnSpinner) btnSpinner.style.display = 'inline-block';
-        if (btnText)    btnText.textContent = 'Sending…';
+        if (btnText)    btnText.textContent = 'Sending request…';
     }
     if (state === 'success') {
         successMsg && (successMsg.style.display = 'flex');
@@ -129,10 +129,13 @@ async function handleContactSubmit(e) {
         if (errors.email)   showFieldError('cf-email',   errors.email);
         if (errors.subject) showFieldError('cf-subject', errors.subject);
         if (errors.message) showFieldError('cf-message', errors.message);
+        siteLog('warn', `POST /api/v1/messages → 422 validation failed (${Object.keys(errors).join(', ')})`);
         return;
     }
 
     setFormState('loading');
+    siteLog('info', 'POST /api/v1/messages → dispatching via EmailJS…');
+    const t0 = performance.now();
 
     try {
         await emailjs.send(
@@ -142,11 +145,18 @@ async function handleContactSubmit(e) {
         );
         setFormState('success');
         form.reset();
-        console.log('%c[EmailJS] ✓ Message sent successfully', 'color: #446B9E; font-weight: bold;');
+        siteLog('ok', `POST /api/v1/messages → 201 Created (${Math.round(performance.now() - t0)}ms)`);
+        console.log('%c[EmailJS] ✓ Message sent successfully', 'color: #3ee6a0; font-weight: bold;');
     } catch (err) {
         setFormState('error');
+        siteLog('err', 'POST /api/v1/messages → 500 send failed');
         console.error('[EmailJS] Send failed:', err);
     }
+}
+
+/* Write to the site's build log (see script.js) */
+function siteLog(level, msg) {
+    if (window.SiteBuild) window.SiteBuild.log('contact', level, msg);
 }
 
 
@@ -176,6 +186,7 @@ async function initMap() {
     let province = 'Camarines Norte';
     let country  = 'Philippines';
 
+    const geoStart = performance.now();
     try {
         const response = await fetch(
             `https://api.opencagedata.com/geocode/v1/json?q=${MAP_CONFIG.lat}+${MAP_CONFIG.lng}&key=${OPENCAGE_API_KEY}&language=en&pretty=1`
@@ -187,9 +198,11 @@ async function initMap() {
             city     = components.city || components.town || components.municipality || 'Daet';
             province = components.state || components.province || 'Camarines Norte';
             country  = components.country || 'Philippines';
-            console.log('%c[OpenCage] ✓ Location resolved:', 'color: #446B9E; font-weight: bold;', data.results[0].formatted);
+            console.log('%c[OpenCage] ✓ Location resolved:', 'color: #3ee6a0; font-weight: bold;', data.results[0].formatted);
+            siteLog('info', `GET opencage /geocode → ${response.status} · ${city}, ${province} (${Math.round(performance.now() - geoStart)}ms)`);
         }
     } catch (err) {
+        siteLog('warn', 'GET opencage /geocode → failed, using fallback labels');
         console.warn('[OpenCage] Could not fetch location data. Using fallback labels.', err);
     }
 
@@ -242,381 +255,8 @@ async function initMap() {
         })
         .openPopup();
 
-    console.log('%c[Leaflet] ✓ Map initialized', 'color: #446B9E; font-weight: bold;');
-}
-
-
-/* ============================================================
-   INJECT ALL STYLES
-   ============================================================ */
-function injectContactStyles() {
-    const style = document.createElement('style');
-    style.id = 'contact-form-styles';
-    style.textContent = `
-
-        /* ── Contact layout wrapper ── */
-        .contact-bottom {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 2rem;
-            margin-top: 2.5rem;
-        }
-
-        /* ── Contact Form Card ── */
-        .contact-form-card {
-            background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            border-radius: 20px;
-            padding: 2rem;
-        }
-
-        .contact-form-card h3 {
-            font-size: 1.1rem;
-            font-weight: 700;
-            color: var(--white);
-            margin-bottom: 1.4rem;
-            display: flex;
-            align-items: center;
-            gap: 0.6rem;
-            letter-spacing: 0.3px;
-        }
-
-        .contact-form-card h3 svg {
-            width: 18px;
-            height: 18px;
-            opacity: 0.8;
-        }
-
-        /* ── Form fields ── */
-        .cf-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 0.9rem;
-        }
-
-        .cf-field {
-            display: flex;
-            flex-direction: column;
-            gap: 0.35rem;
-            margin-bottom: 0.9rem;
-        }
-
-        .cf-field label {
-            font-size: 0.75rem;
-            font-weight: 600;
-            color: rgba(255, 255, 255, 0.7);
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-        }
-
-        .cf-input,
-        .cf-textarea {
-            width: 100%;
-            padding: 0.75rem 1rem;
-            background: rgba(255, 255, 255, 0.07);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            border-radius: 10px;
-            color: var(--white);
-            font-size: 0.9rem;
-            font-family: inherit;
-            transition: all 0.25s ease;
-            outline: none;
-        }
-
-        .cf-input::placeholder,
-        .cf-textarea::placeholder {
-            color: rgba(255, 255, 255, 0.3);
-        }
-
-        .cf-input:focus,
-        .cf-textarea:focus {
-            border-color: rgba(191, 209, 229, 0.6);
-            background: rgba(255, 255, 255, 0.11);
-            box-shadow: 0 0 0 3px rgba(191, 209, 229, 0.12);
-        }
-
-        .cf-input.field-error,
-        .cf-textarea.field-error {
-            border-color: rgba(255, 100, 100, 0.7);
-            background: rgba(255, 80, 80, 0.07);
-        }
-
-        .cf-textarea {
-            resize: vertical;
-            min-height: 100px;
-        }
-
-        .cf-field-error {
-            font-size: 0.72rem;
-            color: rgba(255, 140, 140, 0.95);
-            display: none;
-            margin-top: 0.15rem;
-        }
-
-        /* ── Submit button ── */
-        .cf-submit-btn {
-            width: 100%;
-            padding: 0.85rem 1.5rem;
-            background: var(--white);
-            color: var(--primary-blue);
-            border: none;
-            border-radius: 10px;
-            font-size: 0.95rem;
-            font-weight: 700;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.6rem;
-            transition: all 0.25s ease;
-            margin-top: 0.4rem;
-            letter-spacing: 0.2px;
-        }
-
-        .cf-submit-btn:hover:not(:disabled) {
-            background: var(--light-blue);
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(255, 255, 255, 0.25);
-        }
-
-        .cf-submit-btn:disabled {
-            opacity: 0.7;
-            cursor: not-allowed;
-        }
-
-        .cf-submit-btn svg {
-            width: 17px;
-            height: 17px;
-        }
-
-        /* ── Button spinner ── */
-        .cf-spinner {
-            display: none;
-            width: 15px;
-            height: 15px;
-            border: 2px solid rgba(27, 40, 69, 0.25);
-            border-top-color: var(--primary-blue);
-            border-radius: 50%;
-            animation: cf-spin 0.65s linear infinite;
-            flex-shrink: 0;
-        }
-
-        @keyframes cf-spin { to { transform: rotate(360deg); } }
-
-        /* ── Success / Error banners ── */
-        .cf-success,
-        .cf-error-msg {
-            display: none;
-            align-items: center;
-            gap: 0.7rem;
-            padding: 0.9rem 1.1rem;
-            border-radius: 10px;
-            font-size: 0.875rem;
-            font-weight: 600;
-            margin-top: 0.9rem;
-        }
-
-        .cf-success {
-            background: rgba(80, 200, 120, 0.15);
-            border: 1px solid rgba(80, 200, 120, 0.4);
-            color: #7de0a0;
-        }
-
-        .cf-error-msg {
-            background: rgba(255, 80, 80, 0.12);
-            border: 1px solid rgba(255, 80, 80, 0.35);
-            color: rgba(255, 160, 160, 0.95);
-        }
-
-        .cf-success svg,
-        .cf-error-msg svg {
-            width: 18px;
-            height: 18px;
-            flex-shrink: 0;
-        }
-
-        /* ── Map card ── */
-        .contact-map-card {
-            background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            border-radius: 20px;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            min-height: 400px;
-        }
-
-        .map-card-header {
-            padding: 1.4rem 2rem 1rem;
-            display: flex;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: 1rem;
-        }
-
-        .map-card-header h3 {
-            font-size: 1.1rem;
-            font-weight: 700;
-            color: var(--white);
-            display: flex;
-            align-items: center;
-            gap: 0.6rem;
-        }
-
-        .map-card-header h3 svg {
-            width: 18px;
-            height: 18px;
-            opacity: 0.8;
-        }
-
-        .map-card-header p {
-            font-size: 0.82rem;
-            color: rgba(255, 255, 255, 0.55);
-            line-height: 1.5;
-            margin-top: 0.25rem;
-        }
-
-        .map-open-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            padding: 0.45rem 0.9rem;
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 20px;
-            color: rgba(255, 255, 255, 0.8);
-            text-decoration: none;
-            font-size: 0.75rem;
-            font-weight: 600;
-            white-space: nowrap;
-            transition: all 0.2s ease;
-            flex-shrink: 0;
-        }
-
-        .map-open-link:hover {
-            background: rgba(255, 255, 255, 0.18);
-            color: var(--white);
-        }
-
-        .map-open-link svg {
-            width: 12px;
-            height: 12px;
-        }
-
-        /* ── Leaflet map container ── */
-        #contact-map {
-            flex: 1;
-            min-height: 300px;
-            height: 300px;
-            width: 100%;
-            position: relative;
-            z-index: 0;
-        }
-
-        /* ── Fix Leaflet tile rendering ── */
-        .leaflet-container {
-            background: #e8e8e8 !important;
-            height: 100% !important;
-        }
-
-        .leaflet-tile-pane {
-            opacity: 1 !important;
-        }
-
-        /* ── Custom Leaflet marker ── */
-        .custom-map-marker {
-            background: none !important;
-            border: none !important;
-        }
-
-        .map-pin {
-            width: 40px;
-            height: 40px;
-            color: #446B9E;
-            filter: drop-shadow(0 4px 8px rgba(27, 40, 69, 0.5));
-            transition: transform 0.2s ease;
-        }
-
-        .map-pin:hover {
-            transform: scale(1.15);
-        }
-
-        .map-pin svg {
-            width: 100%;
-            height: 100%;
-        }
-
-        /* ── Leaflet popup custom style ── */
-        .custom-popup .leaflet-popup-content-wrapper {
-            background: var(--primary-blue);
-            color: var(--white);
-            border-radius: 12px;
-            box-shadow: 0 8px 24px rgba(27, 40, 69, 0.5);
-            border: 1px solid rgba(191, 209, 229, 0.2);
-        }
-
-        .custom-popup .leaflet-popup-tip {
-            background: var(--primary-blue);
-        }
-
-        .map-popup {
-            display: flex;
-            flex-direction: column;
-            gap: 0.2rem;
-        }
-
-        .map-popup strong {
-            font-size: 0.9rem;
-            color: var(--lighter-blue);
-        }
-
-        .map-popup span {
-            font-size: 0.8rem;
-            color: rgba(255, 255, 255, 0.75);
-        }
-
-        /* ── Map fallback ── */
-        .map-fallback {
-            height: 100%;
-            min-height: 280px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 0.8rem;
-            color: rgba(255,255,255,0.5);
-            font-size: 0.9rem;
-        }
-
-        .map-fallback svg {
-            width: 36px;
-            height: 36px;
-        }
-
-        /* ── Responsive ── */
-        @media (max-width: 900px) {
-            .contact-bottom {
-                grid-template-columns: 1fr;
-            }
-            .cf-row {
-                grid-template-columns: 1fr;
-            }
-            #contact-map {
-                min-height: 240px;
-                height: 240px;
-            }
-        }
-
-        @media (max-width: 640px) {
-            .contact-form-card,
-            .map-card-header {
-                padding: 1.4rem;
-            }
-        }
-    `;
-    document.head.appendChild(style);
+    siteLog('ok', `leaflet map mounted @ ${MAP_CONFIG.lat}, ${MAP_CONFIG.lng}`);
+    console.log('%c[Leaflet] ✓ Map initialized', 'color: #3ee6a0; font-weight: bold;');
 }
 
 
@@ -624,7 +264,6 @@ function injectContactStyles() {
    MAIN INIT
    ============================================================ */
 function initContactFeatures() {
-    injectContactStyles();
     initEmailJS();
 
     const form = document.getElementById('contact-form');
